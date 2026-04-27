@@ -5,7 +5,7 @@ Acest proiect reprezintă o analiză practică a modului în care diferite model
 
 ---
 
-### 🧩 Despre proiect
+### Despre proiect
 
 Scopul acestui studiu a fost testarea capacității modelelor LLM de a trece de la o implementare generică ("Zero-shot") la un produs finit, optimizat prin constrângeri de tip **Senior Developer**.
 
@@ -16,7 +16,7 @@ Proiectul conține:
 
 ---
 
-### 🚀 Concluzii cheie
+### Concluzii cheie
 
 * **Cea mai drastică evoluție:** **Gemini** a înregistrat cel mai mare salt calitativ după aplicarea instrucțiunilor de tip Senior Developer.
 * **Calitate nativă superioară:** **Claude** a oferit cel mai bun cod și design chiar și în varianta fără instrucțiuni complexe.
