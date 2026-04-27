@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Sudoku</title>
+<style>
+    body {
+        margin: 0;
+        height: 100vh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        font-family: Arial, sans-serif;
+        background: #f4f4f4;
+    }
+
+    h1 {
+        margin-bottom: 10px;
+    }
+
+    #grid {
+        display: grid;
+        grid-template-columns: repeat(9, 40px);
+        grid-template-rows: repeat(9, 40px);
+        gap: 2px;
+        background: #333;
+        padding: 5px;
+    }
+
+    input {
+        width: 40px;
+        height: 40px;
+        text-align: center;
+        font-size: 18px;
+        border: 1px solid #aaa;
+        outline: none;
+    }
+
+    input.fixed {
+        background: #ddd;
+        font-weight: bold;
+    }
+
+    input.error {
+        background: #ffb3b3;
+    }
+
+    .controls {
+        margin-top: 15px;
+    }
+
+    button {
+        padding: 8px 12px;
+        margin: 5px;
+        cursor: pointer;
+    }
+</style>
+</head>
+<body>
+
+<h1>Sudoku</h1>
+<div id="grid"></div>
+
+<div class="controls">
+    <button onclick="check()">Check Solution</button>
+    <button onclick="reset()">Reset</button>
+</div>
+
+<script>
+const puzzle = [
+    [5,3,0,0,7,0,0,0,0],
+    [6,0,0,1,9,5,0,0,0],
+    [0,9,8,0,0,0,0,6,0],
+    [8,0,0,0,6,0,0,0,3],
+    [4,0,0,8,0,3,0,0,1],
+    [7,0,0,0,2,0,0,0,6],
+    [0,6,0,0,0,0,2,8,0],
+    [0,0,0,4,1,9,0,0,5],
+    [0,0,0,0,8,0,0,7,9]
+];
+
+const solution = [
+    [5,3,4,6,7,8,9,1,2],
+    [6,7,2,1,9,5,3,4,8],
+    [1,9,8,3,4,2,5,6,7],
+    [8,5,9,7,6,1,4,2,3],
+    [4,2,6,8,5,3,7,9,1],
+    [7,1,3,9,2,4,8,5,6],
+    [9,6,1,5,3,7,2,8,4],
+    [2,8,7,4,1,9,6,3,5],
+    [3,4,5,2,8,6,1,7,9]
+];
+
+const grid = document.getElementById("grid");
+
+function createGrid() {
+    grid.innerHTML = "";
+
+    for (let r = 0; r < 9; r++) {
+        for (let c = 0; c < 9; c++) {
+            const input = document.createElement("input");
+
+            if (puzzle[r][c] !== 0) {
+                input.value = puzzle[r][c];
+                input.disabled = true;
+                input.classList.add("fixed");
+            }
+
+            input.dataset.r = r;
+            input.dataset.c = c;
+
+            input.addEventListener("input", (e) => {
+                e.target.value = e.target.value.replace(/[^1-9]/g, "");
+                clearErrors();
+            });
+
+            grid.appendChild(input);
+        }
+    }
+}
+
+function check() {
+    const inputs = document.querySelectorAll("input");
+    let correct = true;
+
+    inputs.forEach(inp => {
+        const r = inp.dataset.r;
+        const c = inp.dataset.c;
+
+        if (!inp.disabled) {
+            if (parseInt(inp.value) !== solution[r][c]) {
+                inp.classList.add("error");
+                correct = false;
+            }
+        }
+    });
+
+    if (correct) {
+        alert("Correct solution!");
+    } else {
+        alert("There are mistakes.");
+    }
+}
+
+function clearErrors() {
+    document.querySelectorAll(".error").forEach(el => {
+        el.classList.remove("error");
+    });
+}
+
+function reset() {
+    createGrid();
+}
+
+createGrid();
+</script>
+
+</body>
+</html>

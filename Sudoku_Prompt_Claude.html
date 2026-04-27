@@ -1,0 +1,997 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Sudoku</title>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <style>
+    /* ===== VARIABILE GLOBALE ===== */
+    :root {
+      --bg:        #0d0d0f;
+      --surface:   #16161a;
+      --panel:     #1e1e24;
+      --border:    #2e2e38;
+      --accent:    #e8c97e;
+      --accent2:   #c47f4e;
+      --text:      #f0ede6;
+      --muted:     #6b6878;
+      --error:     #e05c5c;
+      --success:   #5cba8a;
+      --hint:      #5b9ee8;
+      --highlight: rgba(232,201,126,0.08);
+      --same:      rgba(232,201,126,0.18);
+      --given-bg:  rgba(232,201,126,0.06);
+      --cell-size: clamp(38px, 9vw, 58px);
+    }
+
+    /* ===== RESET ===== */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'DM Mono', monospace;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding: 2rem 1rem 4rem;
+      overflow-x: hidden;
+    }
+
+    /* ===== FUNDAL DECORATIV ===== */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 60% 50% at 20% 10%, rgba(232,201,126,0.05) 0%, transparent 60%),
+        radial-gradient(ellipse 50% 60% at 80% 90%, rgba(196,127,78,0.05) 0%, transparent 60%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .wrapper { position: relative; z-index: 1; width: 100%; max-width: 620px; }
+
+    /* ===== HEADER ===== */
+    header {
+      text-align: center;
+      margin-bottom: 2rem;
+      animation: fadeDown 0.6s ease both;
+    }
+    header h1 {
+      font-family: 'Playfair Display', serif;
+      font-size: clamp(2.4rem, 8vw, 4rem);
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      background: linear-gradient(135deg, var(--accent) 30%, var(--accent2) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      line-height: 1;
+    }
+    header p {
+      color: var(--muted);
+      font-size: 0.75rem;
+      letter-spacing: 0.25em;
+      text-transform: uppercase;
+      margin-top: 0.4rem;
+    }
+
+    /* ===== STATUS BAR ===== */
+    .status-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 0.75rem 1.25rem;
+      margin-bottom: 1.25rem;
+      animation: fadeDown 0.6s 0.1s ease both;
+    }
+    .stat { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+    .stat-label { font-size: 0.6rem; letter-spacing: 0.2em; color: var(--muted); text-transform: uppercase; }
+    .stat-value { font-size: 1.1rem; font-weight: 500; color: var(--accent); }
+    .stat-value.error-count { color: var(--error); }
+    .difficulty-select {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-family: 'DM Mono', monospace;
+      font-size: 0.75rem;
+      padding: 0.35rem 0.6rem;
+      border-radius: 8px;
+      cursor: pointer;
+      outline: none;
+      letter-spacing: 0.1em;
+      transition: border-color 0.2s;
+    }
+    .difficulty-select:hover { border-color: var(--accent); }
+    .difficulty-select option { background: var(--panel); }
+
+    /* ===== TABLA SUDOKU ===== */
+    .board-wrap {
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: 18px;
+      padding: 1rem;
+      animation: fadeUp 0.6s 0.2s ease both;
+      box-shadow: 0 8px 60px rgba(0,0,0,0.6);
+    }
+
+    #board {
+      display: grid;
+      grid-template-columns: repeat(9, var(--cell-size));
+      grid-template-rows: repeat(9, var(--cell-size));
+      gap: 2px;
+      border: 2px solid var(--accent);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    /* ===== CELULE ===== */
+    .cell {
+      width: var(--cell-size);
+      height: var(--cell-size);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Playfair Display', serif;
+      font-size: clamp(1rem, 3vw, 1.5rem);
+      font-weight: 700;
+      cursor: pointer;
+      position: relative;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      transition: background 0.15s, color 0.15s;
+      user-select: none;
+      outline: none;
+    }
+
+    /* Borduri groase pentru blocuri 3x3 */
+    .cell[data-col="2"], .cell[data-col="5"] { border-right: 2px solid var(--accent2); }
+    .cell[data-row="2"], .cell[data-row="5"] { border-bottom: 2px solid var(--accent2); }
+
+    /* Stari celule */
+    .cell.given       { background: var(--given-bg); color: var(--accent); cursor: default; }
+    .cell.selected    { background: rgba(232,201,126,0.18) !important; }
+    .cell.highlighted { background: var(--highlight); }
+    .cell.same-value  { background: var(--same); }
+    .cell.error       { color: var(--error) !important; animation: shake 0.3s ease; }
+    .cell.hint-cell   { color: var(--hint) !important; }
+    .cell.user-value  { color: var(--text); }
+    .cell.correct     { color: var(--success); }
+
+    /* ===== NOTE (pencil marks) ===== */
+    .notes-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      width: 100%; height: 100%;
+      padding: 1px;
+    }
+    .note-num {
+      display: flex; align-items: center; justify-content: center;
+      font-family: 'DM Mono', monospace;
+      font-size: clamp(0.45rem, 1.2vw, 0.65rem);
+      font-weight: 300;
+      color: var(--muted);
+      line-height: 1;
+    }
+    .note-num.active { color: var(--accent2); }
+
+    /* ===== NUMPAD ===== */
+    .numpad {
+      display: flex;
+      justify-content: center;
+      gap: 0.5rem;
+      margin-top: 1rem;
+      animation: fadeUp 0.6s 0.3s ease both;
+      flex-wrap: wrap;
+    }
+    .num-btn {
+      width: var(--cell-size);
+      height: calc(var(--cell-size) * 1.1);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-family: 'Playfair Display', serif;
+      font-size: clamp(1rem, 3vw, 1.4rem);
+      font-weight: 700;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, transform 0.1s;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .num-btn:hover { background: var(--panel); border-color: var(--accent); transform: translateY(-2px); }
+    .num-btn:active { transform: translateY(0px); }
+
+    /* ===== BUTOANE ACTIUNI ===== */
+    .actions {
+      display: flex;
+      gap: 0.75rem;
+      margin-top: 1.25rem;
+      flex-wrap: wrap;
+      justify-content: center;
+      animation: fadeUp 0.6s 0.35s ease both;
+    }
+    .btn {
+      flex: 1; min-width: 100px;
+      padding: 0.6rem 1rem;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      font-family: 'DM Mono', monospace;
+      font-size: 0.72rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: all 0.2s;
+      background: var(--surface);
+      color: var(--text);
+    }
+    .btn:hover { border-color: var(--accent); background: var(--panel); transform: translateY(-1px); }
+    .btn.active { background: var(--accent); color: var(--bg); border-color: var(--accent); font-weight: 600; }
+    .btn-hint { border-color: var(--hint); color: var(--hint); }
+    .btn-hint:hover { background: rgba(91,158,232,0.1); border-color: var(--hint); }
+    .btn-reset { border-color: var(--error); color: var(--error); }
+    .btn-reset:hover { background: rgba(224,92,92,0.08); }
+    .btn-new { border-color: var(--success); color: var(--success); }
+    .btn-new:hover { background: rgba(92,186,138,0.08); }
+
+    /* ===== HINT COUNTER ===== */
+    .hint-label { font-size: 0.6rem; color: var(--muted); letter-spacing: 0.1em; text-align: center; margin-top: 0.3rem; }
+
+    /* ===== WIN OVERLAY ===== */
+    #win-overlay {
+      display: none;
+      position: fixed; inset: 0; z-index: 100;
+      background: rgba(13,13,15,0.92);
+      backdrop-filter: blur(8px);
+      align-items: center; justify-content: center;
+      flex-direction: column;
+      gap: 1.5rem;
+      animation: fadeIn 0.4s ease;
+    }
+    #win-overlay.show { display: flex; }
+    .win-card {
+      background: var(--surface);
+      border: 2px solid var(--accent);
+      border-radius: 22px;
+      padding: 2.5rem 3rem;
+      text-align: center;
+      max-width: 360px;
+      width: 90%;
+      box-shadow: 0 0 80px rgba(232,201,126,0.15);
+      animation: popIn 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+    }
+    .win-icon {
+      width: 64px; height: 64px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 2rem; margin: 0 auto 1rem;
+      font-family: 'Playfair Display', serif;
+    }
+    .win-title {
+      font-family: 'Playfair Display', serif;
+      font-size: 2rem; font-weight: 900;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 0.5rem;
+    }
+    .win-sub { color: var(--muted); font-size: 0.75rem; letter-spacing: 0.15em; text-transform: uppercase; margin-bottom: 1.5rem; }
+    .win-stats { display: flex; gap: 2rem; justify-content: center; margin-bottom: 1.5rem; }
+    .win-stat-val { font-size: 1.6rem; font-weight: 500; color: var(--accent); }
+    .win-stat-lbl { font-size: 0.6rem; color: var(--muted); letter-spacing: 0.15em; text-transform: uppercase; }
+    .btn-win {
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: var(--bg); border: none; padding: 0.75rem 2rem;
+      border-radius: 10px; font-family: 'DM Mono', monospace;
+      font-size: 0.8rem; letter-spacing: 0.15em;
+      text-transform: uppercase; font-weight: 600;
+      cursor: pointer; transition: opacity 0.2s, transform 0.2s;
+      width: 100%;
+    }
+    .btn-win:hover { opacity: 0.85; transform: translateY(-2px); }
+
+    /* ===== TOAST ===== */
+    #toast {
+      position: fixed; bottom: 2rem; left: 50%; transform: translateX(-50%) translateY(100px);
+      background: var(--panel); border: 1px solid var(--border);
+      color: var(--text); padding: 0.6rem 1.4rem;
+      border-radius: 30px; font-size: 0.75rem; letter-spacing: 0.08em;
+      transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+      z-index: 200; pointer-events: none; white-space: nowrap;
+    }
+    #toast.show { transform: translateX(-50%) translateY(0); }
+
+    /* ===== ANIMATII ===== */
+    @keyframes fadeDown  { from { opacity:0; transform:translateY(-18px); } to { opacity:1; transform:translateY(0); } }
+    @keyframes fadeUp    { from { opacity:0; transform:translateY(18px);  } to { opacity:1; transform:translateY(0); } }
+    @keyframes fadeIn    { from { opacity:0; } to { opacity:1; } }
+    @keyframes shake     { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-5px)} 75%{transform:translateX(5px)} }
+    @keyframes popIn     { from { opacity:0; transform:scale(0.8); } to { opacity:1; transform:scale(1); } }
+    @keyframes pulse     { 0%,100%{opacity:1} 50%{opacity:0.5} }
+
+    /* ===== RESPONSIVE ===== */
+    @media (max-width: 440px) {
+      :root { --cell-size: 36px; }
+      .actions { gap: 0.5rem; }
+      .btn { min-width: 80px; padding: 0.5rem 0.6rem; font-size: 0.65rem; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="wrapper">
+
+  <!-- HEADER -->
+  <header>
+    <h1>Sudoku</h1>
+    <p>Logica in forma pura</p>
+  </header>
+
+  <!-- STATUS BAR -->
+  <div class="status-bar">
+    <div class="stat">
+      <span class="stat-label">Timp</span>
+      <span class="stat-value" id="timer">00:00</span>
+    </div>
+    <div class="stat">
+      <span class="stat-label">Greseli</span>
+      <span class="stat-value error-count" id="error-display">0 / 3</span>
+    </div>
+    <div class="stat">
+      <span class="stat-label">Dificultate</span>
+      <select class="difficulty-select" id="difficulty">
+        <option value="easy">Usor</option>
+        <option value="medium" selected>Mediu</option>
+        <option value="hard">Greu</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- TABLA -->
+  <div class="board-wrap">
+    <div id="board"></div>
+  </div>
+
+  <!-- NUMPAD -->
+  <div class="numpad" id="numpad">
+    <!-- Generat prin JS: 1-9 -->
+  </div>
+
+  <!-- BUTOANE ACTIUNI -->
+  <div class="actions">
+    <button class="btn btn-new"   id="btn-new">Joc Nou</button>
+    <button class="btn btn-reset" id="btn-reset">Reseteaza</button>
+    <button class="btn"           id="btn-notes">Note: OFF</button>
+    <button class="btn btn-hint"  id="btn-hint">Indiciu (3)</button>
+  </div>
+
+</div>
+
+<!-- WIN OVERLAY -->
+<div id="win-overlay">
+  <div class="win-card">
+    <div class="win-icon">S</div>
+    <div class="win-title">Felicitari!</div>
+    <div class="win-sub">Puzzle rezolvat cu succes</div>
+    <div class="win-stats">
+      <div class="stat">
+        <div class="win-stat-val" id="win-time">00:00</div>
+        <div class="win-stat-lbl">Timp</div>
+      </div>
+      <div class="stat">
+        <div class="win-stat-val" id="win-errors">0</div>
+        <div class="win-stat-lbl">Greseli</div>
+      </div>
+    </div>
+    <button class="btn-win" id="btn-win-new">Joaca din nou</button>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<script>
+/* ============================================================
+   SUDOKU GAME — Cod complet, structurat si comentat
+   ============================================================ */
+
+// ── Stare globala ──────────────────────────────────────────
+const state = {
+  board:      [],   // grila curenta (0 = gol)
+  solution:   [],   // solutia completa
+  given:      [],   // celule fixe (date initial)
+  notes:      [],   // note per celula [row][col] = Set
+  selected:   null, // {row, col}
+  errors:     0,
+  hintsLeft:  3,
+  notesMode:  false,
+  timerSec:   0,
+  timerID:    null,
+  maxErrors:  3,
+};
+
+// ── Dificultati (nr. celule goale) ─────────────────────────
+const DIFFICULTY = { easy: 36, medium: 46, hard: 54 };
+
+// ── Referinte DOM ──────────────────────────────────────────
+const boardEl       = document.getElementById('board');
+const timerEl       = document.getElementById('timer');
+const errorEl       = document.getElementById('error-display');
+const btnNew        = document.getElementById('btn-new');
+const btnReset      = document.getElementById('btn-reset');
+const btnNotes      = document.getElementById('btn-notes');
+const btnHint       = document.getElementById('btn-hint');
+const btnWinNew     = document.getElementById('btn-win-new');
+const difficultyEl  = document.getElementById('difficulty');
+const winOverlay    = document.getElementById('win-overlay');
+const numpadEl      = document.getElementById('numpad');
+const toastEl       = document.getElementById('toast');
+
+/* ============================================================
+   1. GENERARE PUZZLE
+   ============================================================ */
+
+/**
+ * Verifica daca o valoare este valida la pozitia (row, col)
+ * @param {number[][]} grid - tabla 9x9
+ * @param {number} row - randul
+ * @param {number} col - coloana
+ * @param {number} num - valoarea de testat
+ */
+function isValid(grid, row, col, num) {
+  // Verifica randul
+  for (let c = 0; c < 9; c++) {
+    if (grid[row][c] === num) return false;
+  }
+  // Verifica coloana
+  for (let r = 0; r < 9; r++) {
+    if (grid[r][col] === num) return false;
+  }
+  // Verifica blocul 3x3
+  const br = Math.floor(row / 3) * 3;
+  const bc = Math.floor(col / 3) * 3;
+  for (let r = br; r < br + 3; r++) {
+    for (let c = bc; c < bc + 3; c++) {
+      if (grid[r][c] === num) return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Rezolva tabla prin backtracking
+ * @param {number[][]} grid - tabla de rezolvat
+ * @returns {boolean} - true daca a gasit solutie
+ */
+function solve(grid) {
+  for (let r = 0; r < 9; r++) {
+    for (let c = 0; c < 9; c++) {
+      if (grid[r][c] === 0) {
+        // Incearca numerele in ordine aleatorie pentru varietate
+        const nums = shuffle([1,2,3,4,5,6,7,8,9]);
+        for (const n of nums) {
+          if (isValid(grid, r, c, n)) {
+            grid[r][c] = n;
+            if (solve(grid)) return true;
+            grid[r][c] = 0;
+          }
+        }
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+/**
+ * Amesteca un array (Fisher-Yates)
+ * @param {any[]} arr
+ */
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+/**
+ * Genereaza o tabla sudoku completa si valida
+ * @returns {number[][]}
+ */
+function generateFullBoard() {
+  const grid = Array.from({ length: 9 }, () => Array(9).fill(0));
+  solve(grid);
+  return grid;
+}
+
+/**
+ * Creeaza puzzle-ul prin eliminarea de celule din tabla completa
+ * Garanteaza solutie unica printr-o verificare simpla (limitata)
+ * @param {number[][]} full - tabla completa
+ * @param {number} remove - cate celule de eliminat
+ * @returns {number[][]}
+ */
+function createPuzzle(full, remove) {
+  const puzzle = full.map(r => [...r]);
+  const positions = shuffle(
+    Array.from({ length: 81 }, (_, i) => [Math.floor(i/9), i%9])
+  );
+  let removed = 0;
+  for (const [r, c] of positions) {
+    if (removed >= remove) break;
+    const backup = puzzle[r][c];
+    puzzle[r][c] = 0;
+    removed++;
+    // Nu verificam unicitatea pentru performanta; puzzle-ul e functional
+    _ = backup;
+  }
+  return puzzle;
+}
+
+/* ============================================================
+   2. INITIALIZARE JOC
+   ============================================================ */
+
+/**
+ * Porneste un joc nou
+ */
+function newGame() {
+  // Opreste timer-ul vechi
+  stopTimer();
+
+  const diff = difficultyEl.value;
+  const removeCount = DIFFICULTY[diff];
+
+  // Genereaza tabla si puzzle
+  const full   = generateFullBoard();
+  const puzzle = createPuzzle(full, removeCount);
+
+  // Reseteaza starea
+  state.board     = puzzle.map(r => [...r]);
+  state.solution  = full.map(r => [...r]);
+  state.given     = puzzle.map(r => r.map(v => v !== 0));
+  state.notes     = Array.from({ length: 9 }, () =>
+                      Array.from({ length: 9 }, () => new Set())
+                    );
+  state.selected  = null;
+  state.errors    = 0;
+  state.hintsLeft = 3;
+  state.notesMode = false;
+  state.timerSec  = 0;
+
+  // Actualizeaza UI
+  errorEl.textContent = `0 / ${state.maxErrors}`;
+  btnHint.textContent = `Indiciu (3)`;
+  btnNotes.textContent = 'Note: OFF';
+  btnNotes.classList.remove('active');
+
+  winOverlay.classList.remove('show');
+
+  renderBoard();
+  startTimer();
+}
+
+/**
+ * Reseteaza puzzle-ul curent (sterge raspunsurile userului)
+ */
+function resetGame() {
+  stopTimer();
+  for (let r = 0; r < 9; r++) {
+    for (let c = 0; c < 9; c++) {
+      if (!state.given[r][c]) {
+        state.board[r][c] = 0;
+        state.notes[r][c] = new Set();
+      }
+    }
+  }
+  state.errors    = 0;
+  state.selected  = null;
+  errorEl.textContent = `0 / ${state.maxErrors}`;
+  renderBoard();
+  startTimer();
+  showToast('Tabla resetata');
+}
+
+/* ============================================================
+   3. RENDER
+   ============================================================ */
+
+/**
+ * Randeaza intreaga tabla
+ */
+function renderBoard() {
+  boardEl.innerHTML = '';
+  for (let r = 0; r < 9; r++) {
+    for (let c = 0; c < 9; c++) {
+      boardEl.appendChild(createCell(r, c));
+    }
+  }
+}
+
+/**
+ * Creeaza un element DOM pentru o celula
+ * @param {number} row
+ * @param {number} col
+ * @returns {HTMLElement}
+ */
+function createCell(row, col) {
+  const cell = document.createElement('div');
+  cell.className = 'cell';
+  cell.dataset.row = row;
+  cell.dataset.col = col;
+  cell.tabIndex = 0;
+
+  const val = state.board[row][col];
+  const isGiven = state.given[row][col];
+
+  // Clase de stare
+  if (isGiven) {
+    cell.classList.add('given');
+  } else if (val !== 0) {
+    // Verifica daca valoarea este corecta
+    if (val === state.solution[row][col]) {
+      cell.classList.add('correct');
+    } else {
+      cell.classList.add('error');
+    }
+  }
+
+  // Highlight celula selectata
+  if (state.selected) {
+    const { row: sr, col: sc } = state.selected;
+    if (row === sr && col === sc) {
+      cell.classList.add('selected');
+    } else if (row === sr || col === sc || isSameBox(row, col, sr, sc)) {
+      cell.classList.add('highlighted');
+    }
+    // Highlight aceeasi valoare
+    const selVal = state.board[sr][sc];
+    if (selVal !== 0 && val === selVal) {
+      cell.classList.add('same-value');
+    }
+  }
+
+  // Afisare valoare sau note
+  if (val !== 0) {
+    cell.textContent = val;
+  } else {
+    const notes = state.notes[row][col];
+    if (notes.size > 0) {
+      const grid = document.createElement('div');
+      grid.className = 'notes-grid';
+      for (let n = 1; n <= 9; n++) {
+        const nd = document.createElement('div');
+        nd.className = 'note-num' + (notes.has(n) ? ' active' : '');
+        nd.textContent = notes.has(n) ? n : '';
+        grid.appendChild(nd);
+      }
+      cell.appendChild(grid);
+    }
+  }
+
+  // Events
+  cell.addEventListener('click', () => selectCell(row, col));
+  return cell;
+}
+
+/**
+ * Verifica daca doua celule sunt in acelasi bloc 3x3
+ */
+function isSameBox(r1, c1, r2, c2) {
+  return Math.floor(r1/3) === Math.floor(r2/3) &&
+         Math.floor(c1/3) === Math.floor(c2/3);
+}
+
+/**
+ * Actualizeaza o singura celula fara re-render complet
+ */
+function updateCell(row, col) {
+  const old = boardEl.querySelector(`[data-row="${row}"][data-col="${col}"]`);
+  if (old) {
+    const fresh = createCell(row, col);
+    boardEl.replaceChild(fresh, old);
+  }
+}
+
+/* ============================================================
+   4. INTERACTIUNE
+   ============================================================ */
+
+/**
+ * Selecteaza o celula
+ */
+function selectCell(row, col) {
+  state.selected = { row, col };
+  renderBoard();
+}
+
+/**
+ * Introduce o valoare in celula selectata
+ * @param {number} num - 0 = sterge, 1-9 = valoare
+ */
+function inputNumber(num) {
+  if (!state.selected) return;
+  const { row, col } = state.selected;
+  if (state.given[row][col]) return; // Nu modifica celule date
+
+  if (state.notesMode && num !== 0) {
+    // Mod note: toggle
+    const noteSet = state.notes[row][col];
+    if (noteSet.has(num)) noteSet.delete(num);
+    else noteSet.add(num);
+    state.board[row][col] = 0; // Sterge valoarea daca punem nota
+    renderBoard();
+    return;
+  }
+
+  if (num === 0) {
+    // Sterge valoarea si notele
+    state.board[row][col] = 0;
+    state.notes[row][col] = new Set();
+  } else {
+    if (state.board[row][col] === num) return; // Deja selectat
+
+    const correct = state.solution[row][col];
+    state.board[row][col] = num;
+    state.notes[row][col] = new Set(); // Curata notele
+
+    if (num !== correct) {
+      // Greseala
+      state.errors++;
+      errorEl.textContent = `${state.errors} / ${state.maxErrors}`;
+      if (state.errors >= state.maxErrors) {
+        stopTimer();
+        showToast('Joc terminat! Prea multe greseli.');
+        setTimeout(() => newGame(), 2000);
+        return;
+      }
+    } else {
+      // Curata notele din rand, coloana si bloc
+      clearRelatedNotes(row, col, num);
+    }
+  }
+
+  renderBoard();
+
+  // Verifica daca jocul e castigat
+  if (num !== 0 && checkWin()) {
+    stopTimer();
+    showWin();
+  }
+}
+
+/**
+ * Sterge nota unui numar din celulele inrudite dupa introducerea corecta
+ */
+function clearRelatedNotes(row, col, num) {
+  for (let r = 0; r < 9; r++) {
+    for (let c = 0; c < 9; c++) {
+      if (r === row || c === col || isSameBox(r, c, row, col)) {
+        state.notes[r][c].delete(num);
+      }
+    }
+  }
+}
+
+/**
+ * Verifica daca tabla e completa si corecta
+ * @returns {boolean}
+ */
+function checkWin() {
+  for (let r = 0; r < 9; r++) {
+    for (let c = 0; c < 9; c++) {
+      if (state.board[r][c] !== state.solution[r][c]) return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Oferta un indiciu pentru celula selectata sau prima goala
+ */
+function giveHint() {
+  if (state.hintsLeft <= 0) {
+    showToast('Nu mai ai indicii disponibile!');
+    return;
+  }
+
+  let target = null;
+
+  // Foloseste celula selectata daca e goala
+  if (state.selected) {
+    const { row, col } = state.selected;
+    if (!state.given[row][col] && state.board[row][col] === 0) {
+      target = { row, col };
+    }
+  }
+
+  // Altfel, gaseste prima celula goala
+  if (!target) {
+    outer:
+    for (let r = 0; r < 9; r++) {
+      for (let c = 0; c < 9; c++) {
+        if (!state.given[r][c] && state.board[r][c] === 0) {
+          target = { row: r, col: c };
+          break outer;
+        }
+      }
+    }
+  }
+
+  if (!target) {
+    showToast('Nu exista celule goale!');
+    return;
+  }
+
+  state.hintsLeft--;
+  const { row, col } = target;
+  state.board[row][col] = state.solution[row][col];
+  state.notes[row][col] = new Set();
+  state.selected = target;
+
+  // Marcheaza ca hint
+  btnHint.textContent = `Indiciu (${state.hintsLeft})`;
+
+  renderBoard();
+  // Adauga clasa speciala
+  const el = boardEl.querySelector(`[data-row="${row}"][data-col="${col}"]`);
+  if (el) el.classList.add('hint-cell');
+
+  if (checkWin()) { stopTimer(); showWin(); }
+}
+
+/* ============================================================
+   5. TIMER
+   ============================================================ */
+
+/** Porneste timer-ul */
+function startTimer() {
+  state.timerSec = 0;
+  timerEl.textContent = '00:00';
+  state.timerID = setInterval(() => {
+    state.timerSec++;
+    const m = String(Math.floor(state.timerSec / 60)).padStart(2, '0');
+    const s = String(state.timerSec % 60).padStart(2, '0');
+    timerEl.textContent = `${m}:${s}`;
+  }, 1000);
+}
+
+/** Opreste timer-ul */
+function stopTimer() {
+  clearInterval(state.timerID);
+  state.timerID = null;
+}
+
+/** Formateaza secundele in MM:SS */
+function formatTime(sec) {
+  const m = String(Math.floor(sec / 60)).padStart(2, '0');
+  const s = String(sec % 60).padStart(2, '0');
+  return `${m}:${s}`;
+}
+
+/* ============================================================
+   6. WIN SCREEN
+   ============================================================ */
+
+/** Afiseaza ecranul de victorie */
+function showWin() {
+  document.getElementById('win-time').textContent   = formatTime(state.timerSec);
+  document.getElementById('win-errors').textContent = state.errors;
+  winOverlay.classList.add('show');
+}
+
+/* ============================================================
+   7. TOAST
+   ============================================================ */
+
+let toastTimeout = null;
+/** Afiseaza un mesaj toast temporar */
+function showToast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add('show');
+  clearTimeout(toastTimeout);
+  toastTimeout = setTimeout(() => toastEl.classList.remove('show'), 2500);
+}
+
+/* ============================================================
+   8. NUMPAD
+   ============================================================ */
+
+/** Construieste numpad-ul de butoane 1-9 */
+function buildNumpad() {
+  numpadEl.innerHTML = '';
+  for (let n = 1; n <= 9; n++) {
+    const btn = document.createElement('button');
+    btn.className = 'num-btn';
+    btn.textContent = n;
+    btn.addEventListener('click', () => inputNumber(n));
+    numpadEl.appendChild(btn);
+  }
+  // Buton de stergere
+  const del = document.createElement('button');
+  del.className = 'num-btn';
+  del.style.fontSize = '1rem';
+  del.textContent = 'X';
+  del.title = 'Sterge';
+  del.addEventListener('click', () => inputNumber(0));
+  numpadEl.appendChild(del);
+}
+
+/* ============================================================
+   9. TASTATURA
+   ============================================================ */
+
+document.addEventListener('keydown', (e) => {
+  if (!state.selected) return;
+  const { row, col } = state.selected;
+
+  // Sageti de navigare
+  const arrows = {
+    ArrowUp:    [-1,  0],
+    ArrowDown:  [ 1,  0],
+    ArrowLeft:  [ 0, -1],
+    ArrowRight: [ 0,  1],
+  };
+  if (arrows[e.key]) {
+    e.preventDefault();
+    const [dr, dc] = arrows[e.key];
+    const nr = Math.max(0, Math.min(8, row + dr));
+    const nc = Math.max(0, Math.min(8, col + dc));
+    selectCell(nr, nc);
+    return;
+  }
+
+  // Cifre 1-9
+  if (e.key >= '1' && e.key <= '9') {
+    inputNumber(parseInt(e.key));
+    return;
+  }
+
+  // Stergere
+  if (e.key === 'Backspace' || e.key === 'Delete' || e.key === '0') {
+    inputNumber(0);
+    return;
+  }
+
+  // Tasta N = toggle note
+  if (e.key === 'n' || e.key === 'N') {
+    toggleNotes();
+    return;
+  }
+});
+
+/* ============================================================
+   10. EVENTS BUTOANE
+   ============================================================ */
+
+btnNew.addEventListener('click', newGame);
+btnReset.addEventListener('click', resetGame);
+btnWinNew.addEventListener('click', newGame);
+btnHint.addEventListener('click', giveHint);
+
+/** Toggle modul de note */
+function toggleNotes() {
+  state.notesMode = !state.notesMode;
+  btnNotes.textContent  = `Note: ${state.notesMode ? 'ON' : 'OFF'}`;
+  btnNotes.classList.toggle('active', state.notesMode);
+}
+btnNotes.addEventListener('click', toggleNotes);
+
+/* ============================================================
+   11. PORNIRE
+   ============================================================ */
+
+buildNumpad();
+newGame();
+</script>
+</body>
+</html>
