@@ -1,6 +1,3 @@
-Iată varianta parsatul și pregătită pentru a fi copiată direct în fișierul tău README.md. Am adăugat sintaxa specifică Markdown pentru ca titlurile, listele și accentuările să arate impecabil pe pagina de GitHub.
-
-Markdown
 # Studiu Comparativ: Prompt-Driven Development (PDD)
 ## Evaluarea modelelor AI în generarea de cod web (Sudoku Challenge)
 
